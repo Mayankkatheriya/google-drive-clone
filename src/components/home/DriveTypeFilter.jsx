@@ -13,6 +13,7 @@ export default function DriveTypeFilter({
   onChange,
   folderCount = 0,
   fileCount = 0,
+  flush = false,
 }) {
   const counts = {
     all: folderCount + fileCount,
@@ -21,7 +22,12 @@ export default function DriveTypeFilter({
   };
 
   return (
-    <ChipRow role="tablist" aria-label="Filter by type" data-tour="type-filter">
+    <ChipRow
+      role="tablist"
+      aria-label="Filter by type"
+      data-tour="type-filter"
+      $flush={flush}
+    >
       {DRIVE_TYPE_FILTERS.map((item) => {
         const count = counts[item.id] ?? 0;
         return (
@@ -46,15 +52,15 @@ const ChipRow = styled.div`
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: ${(p) => (p.$flush ? "0" : "12px")};
 
   @media (max-width: 768px) {
     flex-wrap: nowrap;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    margin: 0 0 10px;
-    padding: 0 16px 2px;
+    margin: ${(p) => (p.$flush ? "0" : "0 0 10px")};
+    padding: ${(p) => (p.$flush ? "0 0 2px" : "0 16px 2px")};
 
     &::-webkit-scrollbar {
       display: none;

@@ -4,11 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import styled, { css } from "styled-components";
 import AddIcon from "@mui/icons-material/Add";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
+import DriveFolderUploadOutlinedIcon from "@mui/icons-material/DriveFolderUploadOutlined";
 import CreateNewFolderOutlinedIcon from "@mui/icons-material/CreateNewFolderOutlined";
 import MoveToInboxRoundedIcon from "@mui/icons-material/MoveToInboxRounded";
 
 export default function NewUploadButton({
   onClick,
+  onUploadFolder,
   onCreateFolder,
   onRequestFiles,
   variant = "sidebar",
@@ -63,6 +65,18 @@ export default function NewUploadButton({
             <UploadFileOutlinedIcon />
             File upload
           </MenuItem>
+          {onUploadFolder && (
+            <MenuItem
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                onUploadFolder();
+              }}
+            >
+              <DriveFolderUploadOutlinedIcon />
+              Folder upload
+            </MenuItem>
+          )}
           <MenuItem
             type="button"
             onClick={() => {
@@ -169,7 +183,7 @@ const Menu = styled.div`
   top: calc(100% + 6px);
   left: 0;
   z-index: 40;
-  min-width: 168px;
+  min-width: 188px;
   padding: 6px;
   background: var(--surface);
   border: 1px solid var(--border);

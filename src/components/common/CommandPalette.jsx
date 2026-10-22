@@ -12,6 +12,7 @@ import styled from "styled-components";
 import { usePathname, useRouter } from "next/navigation";
 import SearchIcon from "@mui/icons-material/SearchOutlined";
 import FileUploadIcon from "@mui/icons-material/FileUploadOutlined";
+import DriveFolderUploadOutlinedIcon from "@mui/icons-material/DriveFolderUploadOutlined";
 import CreateNewFolderOutlinedIcon from "@mui/icons-material/CreateNewFolderOutlined";
 import MicIcon from "@mui/icons-material/MicNoneOutlined";
 import DarkModeIcon from "@mui/icons-material/DarkModeOutlined";
@@ -163,6 +164,13 @@ export default function CommandPalette() {
         label: "Upload file",
         icon: <FileUploadIcon />,
         run: () => upload.setOpen(true),
+      },
+      {
+        id: "action-upload-folder",
+        group: "Actions",
+        label: "Upload folder",
+        icon: <DriveFolderUploadOutlinedIcon />,
+        run: () => upload.openFolderPicker(),
       },
       ...(isHome
         ? [

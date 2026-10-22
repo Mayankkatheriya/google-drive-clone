@@ -17,7 +17,7 @@ export const TOUR_STEPS = [
     popover: {
       title: "📤 New — files & folders",
       description:
-        "Tap <b>New</b> (or the <b>+</b> button) for <b>File upload</b> or <b>New folder</b>. You can also <b>drag &amp; drop</b> files onto the page.",
+        "Tap <b>New</b> (or the <b>+</b> button) for <b>File upload</b>, <b>Folder upload</b>, or <b>New folder</b>. You can also <b>drag &amp; drop</b> a folder onto the page and keep its structure.",
       side: "right",
       align: "start",
     },

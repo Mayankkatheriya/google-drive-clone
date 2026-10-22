@@ -1,3 +1,5 @@
+import { getFileTypeTokens } from "./fileTypeColors";
+
 export function isFolder(item) {
   const data = item?.data ?? item;
   return data?.type === "folder";
@@ -20,9 +22,65 @@ export function filterByFolder(files, folderId) {
   return files.filter((file) => matchesParent(file, folderId));
 }
 
-/** Folders first, then newest files. */
-export function sortDriveItems(files) {
-  return [...files].sort((a, b) => {
+export const DRIVE_SORTS = [
+  { id: "newest", label: "Newest" },
+  { id: "name", label: "Name" },
+  { id: "size", label: "Size" },
+  { id: "type", label: "Type" },
+];
+
+function compareName(a, b) {
+  return (a.data?.filename || "").localeCompare(b.data?.filename || "", undefined, {
+    sensitivity: "base",
+    numeric: true,
+  });
+}
+
+function itemSizeBytes(item, allFiles) {
+  if (isFolder(item)) return getFolderSizeBytes(allFiles, item.id);
+  return Number(item.data?.size) || 0;
+}
+
+function typeSortLabel(item) {
+  if (isFolder(item)) return "";
+  return getFileTypeTokens(
+    item.data?.contentType,
+    item.data?.filename,
+    item.data?.type,
+  ).label;
+}
+
+/**
+ * `newest` keeps folders first, then newest files.
+ * Name and size sort the whole list. Type keeps folders first, then groups files by their badge.
+ * Folder size uses the nested total already shown in the list.
+ */
+export function sortDriveItems(files, sort = "newest", allFiles = files) {
+  const list = [...files];
+
+  if (sort === "name") {
+    return list.sort(compareName);
+  }
+
+  if (sort === "size") {
+    const sizes = new Map(list.map((item) => [item.id, itemSizeBytes(item, allFiles)]));
+    return list.sort(
+      (a, b) => (sizes.get(b.id) || 0) - (sizes.get(a.id) || 0) || compareName(a, b),
+    );
+  }
+
+  if (sort === "type") {
+    return list.sort((a, b) => {
+      const aFolder = isFolder(a) ? 0 : 1;
+      const bFolder = isFolder(b) ? 0 : 1;
+      if (aFolder !== bFolder) return aFolder - bFolder;
+      const byType = typeSortLabel(a).localeCompare(typeSortLabel(b));
+      if (byType !== 0) return byType;
+      return compareName(a, b);
+    });
+  }
+
+  return list.sort((a, b) => {
     const aFolder = isFolder(a) ? 0 : 1;
     const bFolder = isFolder(b) ? 0 : 1;
     if (aFolder !== bFolder) return aFolder - bFolder;

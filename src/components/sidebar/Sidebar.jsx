@@ -22,6 +22,7 @@ const Sidebar = () => {
       <ActionsBlock>
         <AddFile
           onClick={() => upload.setOpen(true)}
+          onUploadFolder={() => upload.openFolderPicker()}
           onCreateFolder={() => setCreateFolderOpen(true)}
           onRequestFiles={() => setRequestOpen(true)}
         />

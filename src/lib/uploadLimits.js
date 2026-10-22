@@ -34,11 +34,11 @@ export function getStorageQuotaError() {
 }
 
 export function getUploadHelpText() {
-  return `Drag and drop files anywhere, or click New to upload. Max ${getUploadLimitLabel()} per file.`;
+  return `Drag and drop files or a folder anywhere, or click New to upload. Max ${getUploadLimitLabel()} per file.`;
 }
 
 export function getUploadHelpTextMobile() {
-  return `Tap + to upload or create a folder. Max ${getUploadLimitLabel()} per file.`;
+  return `Tap + to upload a file or folder. Max ${getUploadLimitLabel()} per file.`;
 }
 
 export function getUploadModalHint() {

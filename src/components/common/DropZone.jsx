@@ -7,7 +7,7 @@ import { useFileUploadContext } from "@/context/FileUploadContext";
 import { useFocus } from "@/context/FocusContext";
 
 export default function DropZone() {
-  const { stageFile, setOpen, uploading } = useFileUploadContext();
+  const { handleExternalDrop, setOpen, uploading } = useFileUploadContext();
   const { active: focusActive } = useFocus();
   const [dragging, setDragging] = useState(false);
   const [dragDepth, setDragDepth] = useState(0);
@@ -48,12 +48,9 @@ export default function DropZone() {
 
       if (uploading) return;
 
-      const file = event.dataTransfer.files?.[0];
-      if (!file) return;
-
-      if (stageFile(file)) {
-        setOpen(true);
-      }
+      const result = handleExternalDrop(event.dataTransfer);
+      if (result === "file") setOpen(true);
+      if (result === "folder") setOpen(false);
     };
 
     window.addEventListener("dragenter", onDragEnter);
@@ -67,7 +64,7 @@ export default function DropZone() {
       window.removeEventListener("dragleave", onDragLeave);
       window.removeEventListener("drop", onDrop);
     };
-  }, [stageFile, setOpen, uploading, focusActive]);
+  }, [handleExternalDrop, setOpen, uploading, focusActive]);
 
   if (!dragging || uploading || focusActive) return null;
 
@@ -75,7 +72,7 @@ export default function DropZone() {
     <Overlay aria-hidden="true">
       <Panel>
         <UploadFileIcon />
-        <p>Drop your file anywhere to upload</p>
+        <p>Drop files or a folder anywhere to upload</p>
       </Panel>
     </Overlay>
   );

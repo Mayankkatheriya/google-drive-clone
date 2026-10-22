@@ -6,6 +6,7 @@ import {
   getDoc,
   updateDoc,
   deleteDoc,
+  setDoc,
   query,
   where,
   addDoc,
@@ -19,10 +20,12 @@ import { resolveDisplayFilename } from "../../lib/fileNames";
 import { filesSnapshotEqual } from "../../lib/filesSnapshotEqual";
 import {
   getDescendantIds,
+  getParentId,
   isFolder,
   resolveFolderName,
   canMoveToFolder,
 } from "../../lib/folders";
+import { showUndoToast } from "../../lib/undoToast";
 
 const applySnapshot = (setFiles, buildNext) => {
   setFiles((prev) => {
@@ -83,20 +86,46 @@ const handleRestoreFromTrash = async (id, fileData) => {
   }
 };
 
+async function writeTrashEntry(id, fileData) {
+  const rest = { ...(fileData || {}) };
+  delete rest.selfDestructAt;
+  const trashRef = await addDoc(collection(db, "trash"), {
+    ...rest,
+    trashedAt: serverTimestamp(),
+  });
+  await deleteDoc(doc(db, "myfiles", id));
+  return { id, trashId: trashRef.id, fileData: fileData || {} };
+}
+
+async function restoreTrashedEntries(entries) {
+  for (const entry of entries) {
+    await setDoc(doc(db, "myfiles", entry.id), entry.fileData);
+  }
+  await Promise.all(
+    entries.map((entry) => deleteDoc(doc(db, "trash", entry.trashId))),
+  );
+  toast.success(
+    entries.length === 1 ? "Restored from trash" : `${entries.length} items restored`,
+  );
+}
+
+function trashToastMessage(fileData, extraCount = 0) {
+  if (isFolder({ data: fileData })) {
+    if (extraCount > 0) {
+      return `Folder and ${extraCount} item${extraCount === 1 ? "" : "s"} moved to trash`;
+    }
+    return "Folder moved to trash";
+  }
+  return "File moved to trash";
+}
+
 const moveToTrash = async (id, fileData, { silent = false } = {}) => {
   try {
-    const { selfDestructAt, ...rest } = fileData || {};
-    await addDoc(collection(db, "trash"), {
-      ...rest,
-      trashedAt: serverTimestamp(),
-    });
-    await deleteDoc(doc(db, "myfiles", id));
+    const entry = await writeTrashEntry(id, fileData);
     if (!silent) {
-      toast.warn(
-        isFolder({ data: fileData }) ? "Folder moved to trash" : "File moved to trash",
-      );
+      showUndoToast(trashToastMessage(fileData), () => restoreTrashedEntries([entry]));
     }
-    return true;
+    return entry;
   } catch (error) {
     console.error("Error moving file to trash: ", error);
     if (!silent) toast.error("Failed to move file to trash");
@@ -111,27 +140,22 @@ const moveFolderToTrash = async (id, fileData, allFiles = [], { silent = false }
     const ids = [id, ...descendantIds];
     const byId = new Map(allFiles.map((f) => [f.id, f]));
 
+    const entries = [];
     for (const itemId of ids) {
       const item = byId.get(itemId);
       const data = itemId === id ? fileData : item?.data;
       if (!data) continue;
-      const { selfDestructAt, ...rest } = data;
-      await addDoc(collection(db, "trash"), {
-        ...rest,
-        trashedAt: serverTimestamp(),
-      });
-      await deleteDoc(doc(db, "myfiles", itemId));
+      entries.push(await writeTrashEntry(itemId, data));
     }
 
+    if (!entries.length) return false;
+
     if (!silent) {
-      const extra = descendantIds.length;
-      toast.warn(
-        extra > 0
-          ? `Folder and ${extra} item${extra === 1 ? "" : "s"} moved to trash`
-          : "Folder moved to trash",
+      showUndoToast(trashToastMessage(fileData, descendantIds.length), () =>
+        restoreTrashedEntries(entries),
       );
     }
-    return true;
+    return entries;
   } catch (error) {
     console.error("Error moving folder to trash: ", error);
     if (!silent) toast.error("Failed to move folder to trash");
@@ -139,16 +163,16 @@ const moveFolderToTrash = async (id, fileData, allFiles = [], { silent = false }
   }
 };
 
-const createFolder = async (name, parentId = null) => {
+const createFolder = async (name, parentId = null, { silent = false } = {}) => {
   const folderName = resolveFolderName(name);
   if (!folderName) {
-    toast.error("Please enter a valid folder name.");
+    if (!silent) toast.error("Please enter a valid folder name.");
     return null;
   }
 
   const user = auth.currentUser;
   if (!user) {
-    toast.error("Not signed in");
+    if (!silent) toast.error("Not signed in");
     return null;
   }
 
@@ -161,11 +185,11 @@ const createFolder = async (name, parentId = null) => {
       parentId: parentId || null,
       starred: false,
     });
-    toast.success("Folder created");
+    if (!silent) toast.success("Folder created");
     return ref.id;
   } catch (error) {
     console.error("Error creating folder: ", error);
-    toast.error("Failed to create folder");
+    if (!silent) toast.error("Failed to create folder");
     return null;
   }
 };
@@ -196,15 +220,36 @@ const moveItemsToFolder = async (itemIds, targetFolderId, allFiles = []) => {
     return false;
   }
 
+  const previousParents = [];
+  for (const id of itemIds) {
+    const item = allFiles.find((file) => file.id === id);
+    if (!item) continue;
+    previousParents.push({ id, parentId: getParentId(item) });
+  }
+
   try {
     const parentId = targetFolderId || null;
     await Promise.all(
       itemIds.map((id) => updateDoc(doc(db, "myfiles", id), { parentId })),
     );
     const n = itemIds.length;
-    toast.success(
-      n === 1 ? "Moved successfully" : `${n} items moved`,
-    );
+    const message = n === 1 ? "Moved successfully" : `${n} items moved`;
+    if (previousParents.length) {
+      showUndoToast(
+        message,
+        async () => {
+          await Promise.all(
+            previousParents.map(({ id, parentId: previousParentId }) =>
+              updateDoc(doc(db, "myfiles", id), { parentId: previousParentId }),
+            ),
+          );
+          toast.success("Move undone");
+        },
+        { type: "success" },
+      );
+    } else {
+      toast.success(message);
+    }
     return true;
   } catch (error) {
     console.error("Error moving items: ", error);
@@ -229,21 +274,30 @@ const batchStarFiles = async (ids, starred) => {
 
 const batchMoveToTrash = async (items, allFiles = []) => {
   let ok = 0;
+  const entries = [];
   for (const item of items) {
     if (isFolder(item)) {
-      const success = await moveFolderToTrash(item.id, item.data, allFiles, {
+      const result = await moveFolderToTrash(item.id, item.data, allFiles, {
         silent: true,
       });
-      if (success) ok += 1;
+      if (result) {
+        entries.push(...result);
+        ok += 1;
+      }
     } else {
-      const success = await moveToTrash(item.id, item.data, { silent: true });
-      if (success) ok += 1;
+      const result = await moveToTrash(item.id, item.data, { silent: true });
+      if (result) {
+        entries.push(result);
+        ok += 1;
+      }
     }
   }
-  if (ok > 0) {
-    toast.warn(
-      ok === 1 ? "Item moved to trash" : `${ok} items moved to trash`,
-    );
+  if (entries.length > 0) {
+    const message =
+      ok === 1
+        ? trashToastMessage(entries[0].fileData, Math.max(0, entries.length - 1))
+        : `${ok} items moved to trash`;
+    showUndoToast(message, () => restoreTrashedEntries(entries));
   }
   return ok;
 };

@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import AddIcon from "@mui/icons-material/Add";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
+import DriveFolderUploadOutlinedIcon from "@mui/icons-material/DriveFolderUploadOutlined";
 import CreateNewFolderOutlinedIcon from "@mui/icons-material/CreateNewFolderOutlined";
 import MoveToInboxRoundedIcon from "@mui/icons-material/MoveToInboxRounded";
 import {
@@ -86,6 +87,17 @@ const MobileBottomNav = () => {
               >
                 <UploadFileOutlinedIcon />
                 File upload
+              </FabMenuItem>
+              <FabMenuItem
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  upload.openFolderPicker();
+                }}
+              >
+                <DriveFolderUploadOutlinedIcon />
+                Folder upload
               </FabMenuItem>
               <FabMenuItem
                 type="button"

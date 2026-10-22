@@ -19,6 +19,7 @@ import {
 import { useFocus } from "@/context/FocusContext";
 import { useCurrentFolder } from "@/context/CurrentFolderContext";
 import {
+  DRIVE_SORTS,
   filterByFolder,
   getBreadcrumbPath,
   isFolder,
@@ -34,12 +35,15 @@ import CompareModeBar from "../common/CompareModeBar";
 import FocusFilterBar from "../common/FocusFilterBar";
 import SelectionModeBar from "../common/SelectionModeBar";
 import DriveTypeFilter from "./DriveTypeFilter";
+import DriveSortSelect from "./DriveSortSelect";
 
 const MainData = dynamic(() => import("./MainData"), { ssr: false });
 const FilesList = lazy(() => import("../common/FilesList"));
 
 const VIEW_STORAGE_KEY = "driveViewMode";
 const TYPE_FILTER_KEY = "driveTypeFilter";
+const SORT_KEY = "driveSort";
+const SORT_IDS = new Set(DRIVE_SORTS.map((option) => option.id));
 
 function DataInner() {
   const files = useMyFiles();
@@ -50,6 +54,7 @@ function DataInner() {
   const searchParams = useSearchParams();
   const [viewMode, setViewMode] = useState("list");
   const [typeFilter, setTypeFilter] = useState("all");
+  const [sort, setSort] = useState("newest");
 
   useEffect(() => {
     const fromUrl = searchParams.get("folder");
@@ -70,8 +75,8 @@ function DataInner() {
 
   const itemsInFolder = useMemo(() => {
     if (focusActive) return filterFilesForFocus(files, filter);
-    return sortDriveItems(filterByFolder(files, folderId));
-  }, [files, folderId, focusActive, filter]);
+    return sortDriveItems(filterByFolder(files, folderId), sort, files);
+  }, [files, folderId, focusActive, filter, sort]);
 
   const folderCount = useMemo(
     () => itemsInFolder.filter((f) => isFolder(f)).length,
@@ -105,6 +110,10 @@ function DataInner() {
     if (savedType === "all" || savedType === "folders" || savedType === "files") {
       setTypeFilter(savedType);
     }
+    const savedSort = localStorage.getItem(SORT_KEY);
+    if (SORT_IDS.has(savedSort)) {
+      setSort(savedSort);
+    }
   }, []);
 
   const handleViewModeChange = useCallback((mode) => {
@@ -115,6 +124,11 @@ function DataInner() {
   const handleTypeFilterChange = useCallback((next) => {
     setTypeFilter(next);
     localStorage.setItem(TYPE_FILTER_KEY, next);
+  }, []);
+
+  const handleSortChange = useCallback((next) => {
+    setSort(next);
+    localStorage.setItem(SORT_KEY, next);
   }, []);
 
   const emptyTitle = focusActive
@@ -160,12 +174,16 @@ function DataInner() {
 
       <Section $focus={focusActive} data-tour="files">
         {!focusActive && (
-          <DriveTypeFilter
-            value={typeFilter}
-            onChange={handleTypeFilterChange}
-            folderCount={folderCount}
-            fileCount={fileCount}
-          />
+          <FilterBar>
+            <DriveTypeFilter
+              value={typeFilter}
+              onChange={handleTypeFilterChange}
+              folderCount={folderCount}
+              fileCount={fileCount}
+              flush
+            />
+            <DriveSortSelect value={sort} onChange={handleSortChange} />
+          </FilterBar>
         )}
 
         {visibleItems.length > 0 && (
@@ -246,6 +264,22 @@ const Data = () => (
     <DataInner />
   </Suspense>
 );
+
+const FilterBar = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+
+  @media (max-width: 768px) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    margin: 0 0 10px;
+    padding: 0 16px;
+  }
+`;
 
 const Section = styled.div`
   padding: 0 24px;

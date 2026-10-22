@@ -17,7 +17,7 @@ const FileUploadModal = ({
   handleUpload,
   uploading,
   handleFile,
-  stageFile,
+  onExternalDrop,
   selectedFile,
   fileName,
   onFileNameChange,
@@ -28,9 +28,10 @@ const FileUploadModal = ({
 
   const handleDrop = (event) => {
     event.preventDefault();
+    event.stopPropagation();
     setDragging(false);
-    const file = event.dataTransfer.files?.[0];
-    if (file) stageFile?.(file);
+    const result = onExternalDrop?.(event.dataTransfer);
+    if (result === "folder") setOpen(false);
   };
 
   return (
